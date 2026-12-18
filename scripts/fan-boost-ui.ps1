@@ -270,12 +270,13 @@ function Start-FanCycle($boost, $pause) {
     Remove-Item -LiteralPath $stopSignalPath -ErrorAction SilentlyContinue
 
     $cycleSeconds = $boost + $pause
+    $psExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
     $args = @(
         "-NoProfile",
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        $coreScript,
+        ('"{0}"' -f $coreScript),
         "-BoostSeconds",
         $boost,
         "-CycleSeconds",
@@ -283,7 +284,7 @@ function Start-FanCycle($boost, $pause) {
         "-ParentProcessId",
         $PID
     )
-    $proc = Start-Process powershell -ArgumentList $args -Verb RunAs -WindowStyle Hidden -PassThru
+    $proc = Start-Process -FilePath $psExe -ArgumentList $args -Verb RunAs -WindowStyle Hidden -PassThru
     Start-Sleep -Milliseconds 800
     if ($proc -and $proc.Id) {
         Write-UiLog ("Worker launched (PID {0})." -f $proc.Id)
