@@ -284,7 +284,13 @@ function Start-FanCycle($boost, $pause) {
         "-ParentProcessId",
         $PID
     )
-    $proc = Start-Process -FilePath $psExe -ArgumentList $args -Verb RunAs -WindowStyle Hidden -PassThru
+    try {
+        $proc = Start-Process -FilePath $psExe -ArgumentList $args -Verb RunAs -WindowStyle Hidden -PassThru
+    }
+    catch {
+        Write-UiLog ("Start canceled or blocked by UAC: {0}" -f $_.Exception.Message)
+        return "Start canceled or blocked by UAC."
+    }
     Start-Sleep -Milliseconds 800
     if ($proc -and $proc.Id) {
         Write-UiLog ("Worker launched (PID {0})." -f $proc.Id)
@@ -325,6 +331,14 @@ function Stop-FanCycle {
         }
 
         Stop-Process -Id $state.ProcessId -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 250
+        $stillRunning = Get-Process -Id $state.ProcessId -ErrorAction SilentlyContinue
+        if ($null -ne $stillRunning) {
+            if (-not $Silent) {
+                Write-UiLog ("Worker (PID {0}) is still stopping; keeping stop signal." -f $state.ProcessId)
+            }
+            return ("Stop signal sent; worker (PID {0}) is still shutting down." -f $state.ProcessId)
+        }
         Remove-Item -LiteralPath $statePath -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $stopSignalPath -ErrorAction SilentlyContinue
         if (-not $Silent) {
@@ -390,7 +404,9 @@ try {
             }
             "4" {
                 $new = Read-Host "New boost time in seconds"
-                if ([int]::TryParse($new, [ref]$global:boostSeconds) -and $global:boostSeconds -gt 0) {
+                [int]$parsedBoost = 0
+                if ([int]::TryParse($new, [ref]$parsedBoost) -and $parsedBoost -gt 0) {
+                    $global:boostSeconds = $parsedBoost
                     Save-Config $global:boostSeconds $global:pauseSeconds
                     Write-UiLog ("Boost time changed to {0}s." -f $global:boostSeconds)
                     $message = ("New boost time: {0} s" -f $global:boostSeconds)
@@ -401,7 +417,9 @@ try {
             }
             "5" {
                 $new = Read-Host "New pause time in seconds"
-                if ([int]::TryParse($new, [ref]$global:pauseSeconds) -and $global:pauseSeconds -gt 0) {
+                [int]$parsedPause = 0
+                if ([int]::TryParse($new, [ref]$parsedPause) -and $parsedPause -gt 0) {
+                    $global:pauseSeconds = $parsedPause
                     Save-Config $global:boostSeconds $global:pauseSeconds
                     Write-UiLog ("Pause time changed to {0}s." -f $global:pauseSeconds)
                     $message = ("New pause time: {0} s" -f $global:pauseSeconds)
