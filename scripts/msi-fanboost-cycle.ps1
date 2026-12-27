@@ -198,7 +198,18 @@ function Warmup-FanApi {
             return
         }
         [void](Set-FanMode $mode)
-        Start-Sleep -Seconds 8
+        for ($slice = 0; $slice -lt 32; $slice++) {
+            if (Test-StopSignal) {
+                Write-Status "Stop signal received during warmup."
+                $script:StopRequested = $true
+                return
+            }
+            if (-not (Test-ParentAlive)) {
+                $script:StopRequested = $true
+                return
+            }
+            Start-Sleep -Milliseconds 250
+        }
         Write-Status ("Warmup RPM after mode {0}: {1}" -f $mode, (Get-FanSpeedText))
     }
     $script:FanApiWarmed = $true
